@@ -67,6 +67,7 @@ const validDraft: WorkhorseDraft = {
       dependencyNotes: "None",
     },
   ],
+  completedTaskIds: ["task-1", "task-2", "task-3"],
 };
 
 describe("auditWorkhorseDraft", () => {
@@ -124,4 +125,3 @@ describe("auditWorkhorseDraft", () => {
     expect(sum).toBeCloseTo(1000, 2);
   });
 });
-

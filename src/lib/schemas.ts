@@ -60,6 +60,17 @@ export const EventInputSchema = z.object({
 
 export type EventInput = z.infer<typeof EventInputSchema>;
 
+export const AssignedTaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  section: z.enum(["schedule", "budget", "checklist"]),
+  assignedTo: z.literal("Workhorse"),
+  acceptanceCriteria: z.string(),
+});
+
+export type AssignedTask = z.infer<typeof AssignedTaskSchema>;
+
+/** Mastermind's strategic feasibility analysis and explicit task breakdown. */
 export const MastermindPlanSchema = z.object({
   feasibilitySummary: z.string(),
   scaleTier: z.enum(["intimate", "medium", "large", "mega"]),
@@ -69,6 +80,7 @@ export const MastermindPlanSchema = z.object({
   budgetAllocationStrategy: z.string(),
   checklistPhasesBrief: z.string(),
   keyConstraints: z.array(z.string()),
+  assignedTasks: z.array(AssignedTaskSchema).optional().default([]),
 });
 
 export type MastermindPlan = z.infer<typeof MastermindPlanSchema>;
@@ -103,10 +115,12 @@ export const ChecklistItemSchema = z.object({
   dependencyNotes: z.string(),
 });
 
+/** Workhorse's complete execution draft covering schedule, budget, and checklist. */
 export const WorkhorseDraftSchema = z.object({
   schedule: z.array(ScheduleItemSchema).min(1),
   budgetSplit: z.array(BudgetItemSchema).min(1),
   checklist: z.array(ChecklistItemSchema).min(1),
+  completedTaskIds: z.array(z.string()).optional().default([]),
 });
 
 export type ScheduleItem = z.infer<typeof ScheduleItemSchema>;
@@ -120,6 +134,7 @@ export const CritiqueIssueSchema = z.object({
   severity: z.enum(["critical", "warning"]),
   problem: z.string(),
   exactFixRequired: z.string(),
+  failedTaskIds: z.array(z.string()).optional().default([]),
 });
 
 export const DevilCritiqueSchema = z.object({
@@ -167,6 +182,20 @@ export const MASTERMIND_RESPONSE_SCHEMA: Schema = {
       type: Type.ARRAY,
       items: { type: Type.STRING },
     },
+    assignedTasks: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          title: { type: Type.STRING },
+          section: { type: Type.STRING, enum: ["schedule", "budget", "checklist"] },
+          assignedTo: { type: Type.STRING, enum: ["Workhorse"] },
+          acceptanceCriteria: { type: Type.STRING },
+        },
+        required: ["id", "title", "section", "assignedTo", "acceptanceCriteria"],
+      },
+    },
   },
   required: [
     "feasibilitySummary",
@@ -176,6 +205,7 @@ export const MASTERMIND_RESPONSE_SCHEMA: Schema = {
     "budgetAllocationStrategy",
     "checklistPhasesBrief",
     "keyConstraints",
+    "assignedTasks",
   ],
 };
 
@@ -254,8 +284,12 @@ export const WORKHORSE_RESPONSE_SCHEMA: Schema = {
         ],
       },
     },
+    completedTaskIds: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
   },
-  required: ["schedule", "budgetSplit", "checklist"],
+  required: ["schedule", "budgetSplit", "checklist", "completedTaskIds"],
 };
 
 export const DEVIL_CRITIQUE_RESPONSE_SCHEMA: Schema = {
@@ -276,6 +310,10 @@ export const DEVIL_CRITIQUE_RESPONSE_SCHEMA: Schema = {
           severity: { type: Type.STRING, enum: ["critical", "warning"] },
           problem: { type: Type.STRING },
           exactFixRequired: { type: Type.STRING },
+          failedTaskIds: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
         },
         required: [
           "targetAgent",

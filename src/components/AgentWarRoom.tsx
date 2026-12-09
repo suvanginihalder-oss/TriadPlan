@@ -13,7 +13,7 @@ import {
   Terminal,
 } from "lucide-react";
 import type { AgentName, AgentStatus } from "@/lib/agents/orchestrator";
-import type { RevisionRound } from "@/lib/schemas";
+import type { AssignedTask, RevisionRound } from "@/lib/schemas";
 
 export interface AgentUIState {
   status: AgentStatus;
@@ -33,6 +33,9 @@ interface AgentWarRoomProps {
   agents: Record<AgentName, AgentUIState>;
   logs: LogEntry[];
   revisions: RevisionRound[];
+  assignedTasks?: AssignedTask[];
+  completedTaskIds?: string[];
+  failedTaskIds?: string[];
 }
 
 const AGENT_META: Record<
@@ -101,6 +104,9 @@ export function AgentWarRoom({
   agents,
   logs,
   revisions,
+  assignedTasks = [],
+  completedTaskIds = [],
+  failedTaskIds = [],
 }: AgentWarRoomProps) {
   const [showDiffLog, setShowDiffLog] = useState(true);
 
@@ -163,9 +169,62 @@ export function AgentWarRoom({
         })}
       </div>
 
+      {/* Assigned Task Breakdown */}
+      {assignedTasks.length > 0 && (
+        <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+          <div className="mb-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+            Mastermind Assigned Task Breakdown
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {assignedTasks.map((task) => {
+              const isFailed = failedTaskIds.includes(task.id);
+              const isCompleted = completedTaskIds.includes(task.id);
+              const isAudited =
+                isCompleted && !isFailed && agents.devil.status === "done";
+              const label = isFailed
+                ? "Sent Back"
+                : isAudited
+                  ? "Audited"
+                  : isCompleted
+                    ? "Completed"
+                    : "Assigned";
+              const badgeClass = isFailed
+                ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
+                : isAudited
+                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                  : isCompleted
+                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                    : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
+
+              return (
+                <div
+                  key={task.id}
+                  className="rounded-lg border border-zinc-200 bg-white p-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase text-zinc-500">
+                      {task.section}
+                    </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}>
+                      {label}
+                    </span>
+                  </div>
+                  <div className="font-medium text-zinc-900 dark:text-zinc-100">
+                    {task.title}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Live Streaming Log */}
       {logs.length > 0 && (
-        <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-950 p-3 text-xs text-zinc-200 dark:border-zinc-800">
+        <div
+          aria-live="polite"
+          className="mt-4 rounded-xl border border-zinc-200 bg-zinc-950 p-3 text-xs text-zinc-200 dark:border-zinc-800"
+        >
           <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
             <Terminal className="h-3.5 w-3.5" />
             Live Stream Log

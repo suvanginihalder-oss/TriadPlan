@@ -2,7 +2,12 @@
 
 import React, { useRef, useState } from "react";
 import type { AgentName, SSEEvent } from "@/lib/agents/orchestrator";
-import type { EventInput, FinalEventPlan, RevisionRound } from "@/lib/schemas";
+import type {
+  AssignedTask,
+  EventInput,
+  FinalEventPlan,
+  RevisionRound,
+} from "@/lib/schemas";
 import { EventForm } from "./EventForm";
 import {
   AgentWarRoom,
@@ -26,6 +31,9 @@ export function TriadPlanClient() {
   const [agents, setAgents] = useState<Record<AgentName, AgentUIState>>(INITIAL_AGENTS);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [revisions, setRevisions] = useState<RevisionRound[]>([]);
+  const [assignedTasks, setAssignedTasks] = useState<AssignedTask[]>([]);
+  const [completedTaskIds, setCompletedTaskIds] = useState<string[]>([]);
+  const [failedTaskIds, setFailedTaskIds] = useState<string[]>([]);
   const [plan, setPlan] = useState<FinalEventPlan | null>(() => {
     if (typeof window === "undefined") return null;
     try {
@@ -61,6 +69,9 @@ export function TriadPlanClient() {
     setAgents(INITIAL_AGENTS);
     setLogs([]);
     setRevisions([]);
+    setAssignedTasks([]);
+    setCompletedTaskIds([]);
+    setFailedTaskIds([]);
     setErrorMsg(null);
 
     try {
@@ -116,7 +127,13 @@ export function TriadPlanClient() {
                 message: event.message,
               },
             ]);
+          } else if (event.type === "tasks_assigned") {
+            setAssignedTasks(event.tasks);
+          } else if (event.type === "tasks_completed") {
+            setCompletedTaskIds(event.taskIds);
           } else if (event.type === "critique") {
+            const failed = event.critique.issues.flatMap((i) => i.failedTaskIds ?? []);
+            setFailedTaskIds(failed);
             setRevisions((prev) => [
               ...prev,
               {
@@ -165,6 +182,9 @@ export function TriadPlanClient() {
         agents={agents}
         logs={logs}
         revisions={revisions}
+        assignedTasks={assignedTasks}
+        completedTaskIds={completedTaskIds}
+        failedTaskIds={failedTaskIds}
       />
 
       {plan && <PlanWorkspace plan={plan} />}

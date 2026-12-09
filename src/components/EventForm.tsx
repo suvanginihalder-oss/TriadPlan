@@ -18,6 +18,7 @@ interface EventFormProps {
   isRunning: boolean;
 }
 
+/** Captures and validates the user's event brief before launching the 3-agent loop. */
 export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
   const [eventType, setEventType] = useState("Tech Hackathon");
   const [eventDate, setEventDate] = useState("2027-01-15");
@@ -82,13 +83,13 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
       </div>
 
       {/* Quick-fill presets */}
-      <div className="mb-4 flex flex-wrap gap-1.5">
+      <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Event type presets">
         {PRESETS.map((preset) => (
           <button
             key={preset}
             type="button"
             onClick={() => setEventType(preset)}
-            className={`rounded-full px-3 py-1 text-xs font-medium transition ${
+            className={`rounded-full px-3 py-1 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-200 ${
               eventType === preset
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
@@ -114,11 +115,13 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
             value={eventType}
             onChange={(e) => setEventType(e.target.value)}
             maxLength={200}
+            aria-invalid={Boolean(errors.eventType)}
+            aria-describedby={errors.eventType ? "eventType-error" : undefined}
             placeholder="e.g., AI Hackathon, Garden Wedding"
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
           />
           {errors.eventType && (
-            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id="eventType-error" role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
               {errors.eventType}
             </p>
           )}
@@ -137,10 +140,12 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
             type="date"
             value={eventDate}
             onChange={(e) => setEventDate(e.target.value)}
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+            aria-invalid={Boolean(errors.eventDate)}
+            aria-describedby={errors.eventDate ? "eventDate-error" : undefined}
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
           />
           {errors.eventDate && (
-            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id="eventDate-error" role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
               {errors.eventDate}
             </p>
           )}
@@ -160,7 +165,7 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
               type="time"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
           <div>
@@ -175,7 +180,7 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
               type="time"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
         </div>
@@ -193,7 +198,7 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
               aria-label="Currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as Currency)}
-              className="rounded-l-lg border border-r-0 border-zinc-300 bg-zinc-50 px-2.5 py-2 text-sm font-medium text-zinc-800 outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+              className="rounded-l-lg border border-r-0 border-zinc-300 bg-zinc-50 px-2.5 py-2 text-sm font-medium text-zinc-800 outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
             >
               <option value="USD">USD</option>
               <option value="INR">INR</option>
@@ -207,11 +212,13 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
               step="any"
               value={totalBudget}
               onChange={(e) => setTotalBudget(e.target.value)}
-              className="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              aria-invalid={Boolean(errors.totalBudget)}
+              aria-describedby={errors.totalBudget ? "totalBudget-error" : undefined}
+              className="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
             />
           </div>
           {errors.totalBudget && (
-            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id="totalBudget-error" role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
               {errors.totalBudget}
             </p>
           )}
@@ -232,10 +239,12 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
             max="50000"
             value={guests}
             onChange={(e) => setGuests(e.target.value)}
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            aria-invalid={Boolean(errors.guests)}
+            aria-describedby={errors.guests ? "guests-error" : undefined}
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
           {errors.guests && (
-            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p id="guests-error" role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
               {errors.guests}
             </p>
           )}
@@ -256,7 +265,7 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
             onChange={(e) => setVenueContext(e.target.value)}
             maxLength={200}
             placeholder="e.g., Austin, TX / Warehouse"
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
         </div>
 
@@ -276,7 +285,7 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
                 e.target.value as "indoor" | "outdoor" | "hybrid" | "unspecified"
               )
             }
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           >
             <option value="indoor">Indoor</option>
             <option value="outdoor">Outdoor</option>
@@ -300,7 +309,7 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g., Vegan & gluten-free options required, wheelchair accessible stage, livestreaming setup..."
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
         </div>
       </div>
@@ -310,7 +319,7 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
           <button
             type="button"
             onClick={onStop}
-            className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700"
+            className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
           >
             <Square className="h-4 w-4 fill-current" />
             Stop Generation
@@ -318,7 +327,7 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
         ) : (
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="inline-flex items-center gap-2 rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             <Sparkles className="h-4 w-4" />
             Launch TriadPlan Agents
@@ -328,4 +337,3 @@ export function EventForm({ onSubmit, onStop, isRunning }: EventFormProps) {
     </form>
   );
 }
-

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   AlertTriangle,
   CalendarClock,
@@ -8,30 +8,31 @@ import {
   Download,
   FileText,
   Printer,
-  Square,
   Wallet,
   Zap,
 } from "lucide-react";
 import type { FinalEventPlan } from "@/lib/schemas";
+import { ScheduleTab } from "./workspace/ScheduleTab";
+import { BudgetTab } from "./workspace/BudgetTab";
+import { ChecklistTab } from "./workspace/ChecklistTab";
 
 interface PlanWorkspaceProps {
   plan: FinalEventPlan;
 }
 
-const BUDGET_COLORS = [
-  "bg-emerald-500",
-  "bg-blue-500",
-  "bg-amber-500",
-  "bg-violet-500",
-  "bg-rose-500",
-  "bg-cyan-500",
-  "bg-zinc-500",
-];
+type TabKey = "schedule" | "budget" | "checklist";
 
+const TAB_ORDER: TabKey[] = ["schedule", "budget", "checklist"];
+
+/** Displays the verified Schedule, Budget Split, and Checklist with accessible tab navigation. */
 export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<"schedule" | "budget" | "checklist">(
-    "schedule"
-  );
+  const [activeTab, setActiveTab] = useState<TabKey>("schedule");
+  const tabRefs = useRef<Record<TabKey, HTMLButtonElement | null>>({
+    schedule: null,
+    budget: null,
+    checklist: null,
+  });
+
   const storageKey = `triadplan_checks_${plan.id}`;
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>(() => {
     if (typeof window === "undefined") return {};
@@ -42,8 +43,6 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
       return {};
     }
   });
-  const [phaseFilter, setPhaseFilter] = useState<string>("all");
-  const [priorityFilter, setPriorityFilter] = useState<string>("all");
 
   const toggleCheck = (id: string) => {
     setCheckedIds((prev) => {
@@ -57,21 +56,24 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
     });
   };
 
-  const phases = useMemo(() => {
-    const set = new Set(plan.draft.checklist.map((c) => c.phase));
-    return ["all", ...Array.from(set)];
-  }, [plan.draft.checklist]);
-
-  const filteredChecklist = useMemo(() => {
-    return plan.draft.checklist.filter((item) => {
-      if (phaseFilter !== "all" && item.phase !== phaseFilter) return false;
-      if (priorityFilter !== "all" && item.priority !== priorityFilter) return false;
-      return true;
-    });
-  }, [plan.draft.checklist, phaseFilter, priorityFilter]);
-
   const completedCount = plan.draft.checklist.filter((c) => checkedIds[c.id]).length;
   const perGuestTotal = (plan.input.totalBudget / plan.input.guests).toFixed(2);
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, current: TabKey) => {
+    const idx = TAB_ORDER.indexOf(current);
+    let nextTab: TabKey | null = null;
+    if (e.key === "ArrowRight") nextTab = TAB_ORDER[(idx + 1) % TAB_ORDER.length];
+    else if (e.key === "ArrowLeft")
+      nextTab = TAB_ORDER[(idx - 1 + TAB_ORDER.length) % TAB_ORDER.length];
+    else if (e.key === "Home") nextTab = TAB_ORDER[0];
+    else if (e.key === "End") nextTab = TAB_ORDER[TAB_ORDER.length - 1];
+
+    if (nextTab) {
+      e.preventDefault();
+      setActiveTab(nextTab);
+      tabRefs.current[nextTab]?.focus();
+    }
+  };
 
   const downloadFile = (filename: string, content: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
@@ -101,7 +103,7 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
       `## Schedule`,
       ...plan.draft.schedule.map(
         (s) =>
-          `- **${s.startTime}–${s.endTime}** | ${s.title} (${s.ownerRole}, ${s.locationZone}, buffer ${s.bufferMinutes}m)`
+          `- **${s.startTime}-${s.endTime}** | ${s.title} (${s.ownerRole}, ${s.locationZone}, buffer ${s.bufferMinutes}m)`
       ),
       "",
       `## Budget Split`,
@@ -125,7 +127,6 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
 
   return (
     <section className="space-y-4">
-      {/* Feasibility Alert Banner */}
       {plan.mastermind.feasibilityAlert && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -138,7 +139,6 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
         </div>
       )}
 
-      {/* Unresolved Risks & Warnings Banner */}
       {plan.unresolvedWarnings.length > 0 && (
         <div className="flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-800/60 dark:bg-red-950/30 dark:text-red-200">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
@@ -154,7 +154,6 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
       )}
 
       <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:p-6">
-        {/* Header & Export Actions */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4 dark:border-zinc-800">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -169,9 +168,9 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
               )}
             </div>
             <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-              {plan.input.eventDate} • {plan.input.guests} guests •{" "}
+              {plan.input.eventDate} &bull; {plan.input.guests} guests &bull;{" "}
               {plan.input.totalBudget.toLocaleString()} {plan.input.currency} (
-              {perGuestTotal} {plan.input.currency}/guest) • Approved in{" "}
+              {perGuestTotal} {plan.input.currency}/guest) &bull; Approved in{" "}
               {plan.roundsUsed} round{plan.roundsUsed > 1 ? "s" : ""}
             </p>
           </div>
@@ -180,7 +179,7 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
             <button
               type="button"
               onClick={handleExportJSON}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-200"
             >
               <Download className="h-3.5 w-3.5" />
               JSON
@@ -188,7 +187,7 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
             <button
               type="button"
               onClick={handleExportMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus-visible:ring-zinc-200"
             >
               <FileText className="h-3.5 w-3.5" />
               Markdown
@@ -196,7 +195,7 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               <Printer className="h-3.5 w-3.5" />
               Print / PDF
@@ -204,12 +203,25 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div className="no-print mb-5 flex flex-wrap gap-2">
+        {/* WAI-ARIA Tablist */}
+        <div
+          role="tablist"
+          aria-label="Event plan sections"
+          className="no-print mb-5 flex flex-wrap gap-2"
+        >
           <button
+            ref={(el) => {
+              tabRefs.current.schedule = el;
+            }}
+            id="tab-schedule"
             type="button"
+            role="tab"
+            aria-selected={activeTab === "schedule"}
+            aria-controls="panel-schedule"
+            tabIndex={activeTab === "schedule" ? 0 : -1}
             onClick={() => setActiveTab("schedule")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            onKeyDown={(e) => handleTabKeyDown(e, "schedule")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-200 ${
               activeTab === "schedule"
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
@@ -218,10 +230,20 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
             <CalendarClock className="h-4 w-4" />
             Schedule ({plan.draft.schedule.length})
           </button>
+
           <button
+            ref={(el) => {
+              tabRefs.current.budget = el;
+            }}
+            id="tab-budget"
             type="button"
+            role="tab"
+            aria-selected={activeTab === "budget"}
+            aria-controls="panel-budget"
+            tabIndex={activeTab === "budget" ? 0 : -1}
             onClick={() => setActiveTab("budget")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            onKeyDown={(e) => handleTabKeyDown(e, "budget")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-200 ${
               activeTab === "budget"
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
@@ -230,10 +252,20 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
             <Wallet className="h-4 w-4" />
             Budget Split ({plan.draft.budgetSplit.length})
           </button>
+
           <button
+            ref={(el) => {
+              tabRefs.current.checklist = el;
+            }}
+            id="tab-checklist"
             type="button"
+            role="tab"
+            aria-selected={activeTab === "checklist"}
+            aria-controls="panel-checklist"
+            tabIndex={activeTab === "checklist" ? 0 : -1}
             onClick={() => setActiveTab("checklist")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+            onKeyDown={(e) => handleTabKeyDown(e, "checklist")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-200 ${
               activeTab === "checklist"
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300"
@@ -244,206 +276,29 @@ export function PlanWorkspace({ plan }: PlanWorkspaceProps) {
           </button>
         </div>
 
-        {/* Schedule Tab */}
-        {activeTab === "schedule" && (
-          <div className="space-y-3">
-            {plan.draft.schedule.map((item, idx) => (
-              <div
-                key={idx}
-                className="print-break-inside-avoid flex flex-col gap-2 rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 dark:border-zinc-800 dark:bg-zinc-950/40 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-zinc-900 px-2 py-0.5 font-mono text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
-                      {item.startTime} – {item.endTime}
-                    </span>
-                    <span className="text-xs text-zinc-500">
-                      {item.durationMinutes}m (+{item.bufferMinutes}m buffer)
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                    {item.notes}
-                  </p>
-                </div>
-                <div className="shrink-0 text-left text-xs text-zinc-600 dark:text-zinc-400 sm:text-right">
-                  <div className="font-medium text-zinc-800 dark:text-zinc-200">
-                    {item.ownerRole}
-                  </div>
-                  <div>{item.locationZone}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Budget Split Tab */}
-        {activeTab === "budget" && (
-          <div className="space-y-5">
-            {/* Stacked Bar */}
-            <div>
-              <div className="mb-2 flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
-                <span>Allocation Breakdown</span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {perGuestTotal} {plan.input.currency} / guest
-                </span>
-              </div>
-              <div className="flex h-4 w-full overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-                {plan.draft.budgetSplit.map((b, idx) => (
-                  <div
-                    key={b.category}
-                    style={{ width: `${b.percentage}%` }}
-                    title={`${b.category}: ${b.percentage}%`}
-                    className={`${BUDGET_COLORS[idx % BUDGET_COLORS.length]} h-full`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                    <th className="py-2 pr-3 font-medium">Category</th>
-                    <th className="py-2 pr-3 font-medium">Amount</th>
-                    <th className="py-2 pr-3 font-medium">%</th>
-                    <th className="py-2 pr-3 font-medium">Per Guest</th>
-                    <th className="py-2 pr-3 font-medium">Priority</th>
-                    <th className="py-2 font-medium">Rationale</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-                  {plan.draft.budgetSplit.map((b, idx) => (
-                    <tr key={b.category}>
-                      <td className="py-2.5 pr-3 font-semibold text-zinc-900 dark:text-zinc-100">
-                        <span
-                          className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${
-                            BUDGET_COLORS[idx % BUDGET_COLORS.length]
-                          }`}
-                        />
-                        {b.category}
-                      </td>
-                      <td className="py-2.5 pr-3 font-mono">
-                        {b.amount.toLocaleString()} {plan.input.currency}
-                      </td>
-                      <td className="py-2.5 pr-3 font-mono">{b.percentage}%</td>
-                      <td className="py-2.5 pr-3 font-mono">
-                        {b.costPerGuest.toLocaleString()} {plan.input.currency}
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            b.priority === "must-have"
-                              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                              : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          {b.priority}
-                        </span>
-                      </td>
-                      <td className="py-2.5 text-zinc-600 dark:text-zinc-400">
-                        {b.rationale}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* Checklist Tab */}
-        {activeTab === "checklist" && (
-          <div className="space-y-4">
-            <div className="no-print flex flex-wrap gap-2">
-              <select
-                aria-label="Filter by phase"
-                value={phaseFilter}
-                onChange={(e) => setPhaseFilter(e.target.value)}
-                className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-              >
-                {phases.map((p) => (
-                  <option key={p} value={p}>
-                    {p === "all" ? "All Phases" : p}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter by priority"
-                value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value)}
-                className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
-              >
-                <option value="all">All Priorities</option>
-                <option value="high">High Priority</option>
-                <option value="medium">Medium Priority</option>
-                <option value="low">Low Priority</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              {filteredChecklist.map((item) => {
-                const checked = Boolean(checkedIds[item.id]);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => toggleCheck(item.id)}
-                    className={`flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition ${
-                      checked
-                        ? "border-emerald-200 bg-emerald-50/40 opacity-75 dark:border-emerald-900/40 dark:bg-emerald-950/20"
-                        : "border-zinc-200 bg-white hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/40 dark:hover:bg-zinc-800/40"
-                    }`}
-                  >
-                    {checked ? (
-                      <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                    ) : (
-                      <Square className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
-                    )}
-                    <div className="flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                          {item.phase}
-                        </span>
-                        <span
-                          className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                            item.priority === "high"
-                              ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
-                              : item.priority === "medium"
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-                                : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                          }`}
-                        >
-                          {item.priority}
-                        </span>
-                        <span className="text-[11px] text-zinc-500">
-                          {item.owner} • {item.effort}
-                        </span>
-                      </div>
-                      <div
-                        className={`mt-1 text-sm font-medium ${
-                          checked
-                            ? "line-through text-zinc-500"
-                            : "text-zinc-900 dark:text-zinc-100"
-                        }`}
-                      >
-                        {item.task}
-                      </div>
-                      {item.dependencyNotes && (
-                        <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                          Dependency: {item.dependencyNotes}
-                        </div>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <div
+          id={`panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
+        >
+          {activeTab === "schedule" && (
+            <ScheduleTab schedule={plan.draft.schedule} />
+          )}
+          {activeTab === "budget" && (
+            <BudgetTab
+              budgetSplit={plan.draft.budgetSplit}
+              currency={plan.input.currency}
+              perGuestTotal={perGuestTotal}
+            />
+          )}
+          {activeTab === "checklist" && (
+            <ChecklistTab
+              checklist={plan.draft.checklist}
+              checkedIds={checkedIds}
+              onToggleCheck={toggleCheck}
+            />
+          )}
+        </div>
       </div>
     </section>
   );

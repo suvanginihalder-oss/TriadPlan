@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_ROUNDS,
   orchestrateEventPlan,
-  type AgentRunner,
-  type SSEEvent,
 } from "../agents/orchestrator";
+import type { AgentRunner, SSEEvent } from "../agents/types";
 import type { EventInput, MastermindPlan, WorkhorseDraft } from "../schemas";
 
 const input: EventInput = {
@@ -26,9 +25,32 @@ const mockMastermind: MastermindPlan = {
   rapidSprintMode: false,
   feasibilityAlert: null,
   scheduleBrief: "9-5",
-  budgetAllocationStrategy: "50/50",
+  budgetAllocationStrategy: "75/25",
   checklistPhasesBrief: "Standard",
   keyConstraints: ["None"],
+  assignedTasks: [
+    {
+      id: "task-1",
+      title: "Build run-of-show schedule",
+      section: "schedule",
+      assignedTo: "Workhorse",
+      acceptanceCriteria: "No overlapping blocks",
+    },
+    {
+      id: "task-2",
+      title: "Allocate budget split",
+      section: "budget",
+      assignedTo: "Workhorse",
+      acceptanceCriteria: "Sums to 100%",
+    },
+    {
+      id: "task-3",
+      title: "Create lead-time checklist",
+      section: "checklist",
+      assignedTo: "Workhorse",
+      acceptanceCriteria: "Covers dietary and AV checks",
+    },
+  ],
 };
 
 const validDraft: WorkhorseDraft = {
@@ -73,6 +95,7 @@ const validDraft: WorkhorseDraft = {
       dependencyNotes: "None",
     },
   ],
+  completedTaskIds: ["task-1", "task-2", "task-3"],
 };
 
 describe("orchestrateEventPlan", () => {
@@ -91,6 +114,7 @@ describe("orchestrateEventPlan", () => {
     expect(plan.approved).toBe(true);
     expect(plan.roundsUsed).toBe(1);
     expect(plan.unresolvedWarnings).toHaveLength(0);
+    expect(plan.mastermind.assignedTasks).toHaveLength(3);
     expect(events.some((e) => e.type === "complete")).toBe(true);
   });
 
@@ -112,6 +136,7 @@ describe("orchestrateEventPlan", () => {
                 severity: "critical",
                 problem: "Missing dietary check",
                 exactFixRequired: "Add dietary check task",
+                failedTaskIds: ["task-3"],
               },
             ],
           };
@@ -125,6 +150,7 @@ describe("orchestrateEventPlan", () => {
     expect(plan.roundsUsed).toBe(2);
     expect(plan.revisionHistory).toHaveLength(2);
     expect(plan.revisionHistory[0].critique.approved).toBe(false);
+    expect(plan.revisionHistory[0].critique.issues[0].failedTaskIds).toEqual(["task-3"]);
     expect(plan.revisionHistory[1].critique.approved).toBe(true);
   });
 
@@ -142,6 +168,7 @@ describe("orchestrateEventPlan", () => {
             severity: "critical",
             problem: "Unresolved budget risk",
             exactFixRequired: "Adjust",
+            failedTaskIds: ["task-2"],
           },
         ],
       }),
@@ -153,4 +180,3 @@ describe("orchestrateEventPlan", () => {
     expect(plan.unresolvedWarnings.length).toBeGreaterThan(0);
   });
 });
-
